@@ -130,7 +130,7 @@ describe('meeting reminders', () => {
 describe('daily check-in reminders', () => {
   it('is discreet, opens the check-in, and changes from day to day', () => {
     const today = checkinReminderNotification(new Date('2026-11-25T02:00:00Z'))
-    expect(today).toMatchObject({ title: 'AMP', url: '/check-in', tag: 'amp-checkin', discreet: true })
+    expect(today).toMatchObject({ title: 'AMP', url: '/check-in', tag: 'amp-checkin', discreet: false })
     expect(CHECKIN_REMINDERS).toContain(today.body)
     const tomorrow = checkinReminderNotification(new Date('2026-11-26T02:00:00Z'))
     expect(tomorrow.body).not.toBe(today.body)

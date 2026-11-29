@@ -20,8 +20,13 @@ export interface GroupNotification {
   title: string
   body: string
   url: string
-  /** Discreet notifications share one tag, so they stack into one ("3 new messages"). */
+  /** A newer notification with the same tag replaces the older one on the phone. */
   tag: string
+  /**
+   * Whether same-tag notifications stack into a count. Only notifications
+   * with `stack` wording should set this: app versions installed before
+   * Nov 28, 2026 read `discreet: true` as "N new messages in your group".
+   */
   discreet: boolean
   /** Wording when several stack under one tag; "{n}" is the count. */
   stack?: string
@@ -94,7 +99,7 @@ export function welcomeNotification(n: { roomName: string; preview: boolean }): 
       : 'You’re in! A moderator welcomed you into your group.',
     url: '/group',
     tag: 'amp-welcome',
-    discreet: !n.preview,
+    discreet: false,
   }
 }
 
@@ -132,7 +137,7 @@ export function eventReminderNotification(n: {
         body: `A meeting ${when}`,
         url,
         tag: `amp-event-${n.eventId}`,
-        discreet: true,
+        discreet: false,
       }
 }
 
@@ -155,6 +160,6 @@ export function checkinReminderNotification(now: Date = new Date()): GroupNotifi
     body: CHECKIN_REMINDERS[day % CHECKIN_REMINDERS.length]!,
     url: '/check-in',
     tag: 'amp-checkin',
-    discreet: true,
+    discreet: false,
   }
 }

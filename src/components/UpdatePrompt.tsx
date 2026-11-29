@@ -15,8 +15,15 @@ function WebUpdatePrompt() {
     updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW(_url, registration) {
-      // Check for a new version every hour while the app is open.
-      if (registration) setInterval(() => void registration.update(), 60 * 60 * 1000)
+      if (!registration) return
+      const check = () => void registration.update().catch(() => {})
+      // Every hour while the app is open, and whenever it comes back to the
+      // screen: Home Screen apps on iPhone usually resume rather than
+      // restart, so they'd otherwise rarely look for a new version.
+      setInterval(check, 60 * 60 * 1000)
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') check()
+      })
     },
   })
 
