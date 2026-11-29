@@ -1,19 +1,59 @@
-import { useEffect } from 'react'
-import { toast } from 'sonner'
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import { toast } from 'sonner'
 import { isNative } from '@/lib/native'
 
-/** Offers to reload when a new PWA version is ready. Not used inside the native apps. */
+/**
+ * Keeps the web app current without anyone having to tap "Update". A new
+ * version installs by itself (its service worker takes over right away, so
+ * notifications use it even while AMP is closed), then the page reloads at a
+ * moment that won't lose anything. Not used inside the native apps.
+ */
 export function UpdatePrompt() {
   if (isNative) return null
-  return <WebUpdatePrompt />
+  return <WebUpdates />
 }
 
-function WebUpdatePrompt() {
-  const {
-    needRefresh: [needRefresh],
-    updateServiceWorker,
-  } = useRegisterSW({
+const typing = () => {
+  const el = document.activeElement
+  return (
+    el instanceof HTMLTextAreaElement ||
+    (el instanceof HTMLInputElement &&
+      !['checkbox', 'radio', 'button', 'submit', 'range'].includes(el.type)) ||
+    (el instanceof HTMLElement && el.isContentEditable)
+  )
+}
+
+/** Reload now if that's safe; otherwise as soon as AMP leaves the screen. */
+function reloadWhenSafe() {
+  if (document.visibilityState === 'hidden' || !typing()) {
+    window.location.reload()
+    return
+  }
+  const onHide = () => {
+    if (document.visibilityState === 'hidden') window.location.reload()
+  }
+  document.addEventListener('visibilitychange', onHide)
+  toast('AMP was updated.', {
+    id: 'sw-update',
+    description: 'It will refresh when you’re done here.',
+    duration: Infinity,
+    action: { label: 'Refresh now', onClick: () => window.location.reload() },
+  })
+}
+
+// A page from an older version can ask for a file that no longer exists;
+// load the current version instead of showing an error.
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault()
+    reloadWhenSafe()
+  })
+}
+
+function WebUpdates() {
+  useRegisterSW({
+    immediate: true,
+    onNeedReload: reloadWhenSafe,
     onRegisteredSW(_url, registration) {
       if (!registration) return
       const check = () => void registration.update().catch(() => {})
@@ -26,15 +66,5 @@ function WebUpdatePrompt() {
       })
     },
   })
-
-  useEffect(() => {
-    if (!needRefresh) return
-    toast('A new version of AMP is ready.', {
-      id: 'sw-update',
-      duration: Infinity,
-      action: { label: 'Update', onClick: () => void updateServiceWorker(true) },
-    })
-  }, [needRefresh, updateServiceWorker])
-
   return null
 }

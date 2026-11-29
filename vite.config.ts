@@ -83,9 +83,10 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       VitePWA({
-        // The update prompt lives in src/components/UpdatePrompt.tsx so users are
-        // never yanked onto a new version mid-journal-entry.
-        registerType: 'prompt',
+        // New versions install by themselves (no "Update" tap needed), including
+        // fixes to how notifications show while AMP is closed. The page reload
+        // waits until nobody is typing; see src/components/UpdatePrompt.tsx.
+        registerType: 'autoUpdate',
         injectRegister: false,
         includeAssets: ['favicon.ico', 'favicon.png', 'apple-touch-icon.png', 'theme-init.js', 'brand/*.png'],
         manifest: {
@@ -139,6 +140,9 @@ export default defineConfig(({ mode }) => {
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/functions\//, /^\/auth\//, /^\/rest\//],
           cleanupOutdatedCaches: true,
+          // A new version takes over right away, including pages already open.
+          skipWaiting: true,
+          clientsClaim: true,
           // Push notification handlers (public/push-sw.js).
           // Versioned, so installed apps pick up changes to it.
           importScripts: [`push-sw.js?v=${pushSwVersion}`],

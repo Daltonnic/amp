@@ -126,10 +126,15 @@ account post in the group.
 - **iPhone:** web notifications only work for AMP opened from the Home Screen,
   on iOS 16.4 or later.
 - **A reminder shows as "2 new messages in your group":** that phone is still
-  running an app version from before Nov 28, 2026. Fully close AMP, reopen it,
-  and tap **Update** when it offers one. (The server also stopped marking
-  reminders as stackable, so old versions show them right, once `notify-group`
-  is deployed with that change.)
+  running an app version from before Nov 28, 2026. It updates itself the next
+  time AMP checks for a new version (when it opens or comes back to the
+  screen); nothing to tap. (The server also stopped marking reminders as
+  stackable, so old versions show them right, once `notify-group` is deployed
+  with that change.)
+- **Updates:** the web app updates itself (`registerType: 'autoUpdate'`). A new
+  version's service worker takes over right away, so notifications use it even
+  while AMP is closed; the page reloads when nobody is typing, or when AMP
+  next leaves the screen (src/components/UpdatePrompt.tsx).
 - **Which notifications stack:** only ones the server sends with `stack`
   wording (group messages, join requests) become "3 new …"; everything else
   replaces the earlier notification with the same tag.
