@@ -353,18 +353,42 @@ export async function forgetDeviceOnSignOut(): Promise<void> {
   await disablePush().catch(() => clearMarker())
 }
 
-/** Clears group notifications and the app-icon badge (when the group is open). */
+/** Clears group notifications from the phone (when the group is open). */
 export async function clearGroupNotifications(): Promise<void> {
   try {
     if (isNative) {
       if (config.nativePush) await PushNotifications.removeAllDeliveredNotifications()
       return
     }
-    const nav = navigator as Navigator & { clearAppBadge?: () => Promise<void> }
-    await nav.clearAppBadge?.()
+    await closeShownNotifications('amp-group')
+  } catch {
+    /* not supported here */
+  }
+}
+
+/** Removes AMP's notifications whose tag starts with `tagPrefix` from the phone. */
+export async function closeShownNotifications(tagPrefix: string): Promise<void> {
+  try {
     const reg = await navigator.serviceWorker?.getRegistration()
     const shown = (await reg?.getNotifications()) ?? []
-    for (const n of shown) if (n.tag.startsWith('amp-group')) n.close()
+    for (const n of shown) if (n.tag.startsWith(tagPrefix)) n.close()
+  } catch {
+    /* not supported here */
+  }
+}
+
+/**
+ * The number on the app icon (Home Screen apps that support it): what's
+ * waiting inside AMP. 0 clears it.
+ */
+export async function setAppIconBadge(count: number): Promise<void> {
+  const nav = navigator as Navigator & {
+    setAppBadge?: (n: number) => Promise<void>
+    clearAppBadge?: () => Promise<void>
+  }
+  try {
+    if (count > 0) await nav.setAppBadge?.(count)
+    else await nav.clearAppBadge?.()
   } catch {
     /* not supported here */
   }

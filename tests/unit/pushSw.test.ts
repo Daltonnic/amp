@@ -27,11 +27,15 @@ const versions = [
 
 function phone(source: string) {
   let shown: Shown[] = []
+  let badge = 0
   const handlers: Record<string, (event: unknown) => void> = {}
   const sw = {
     addEventListener: (type: string, fn: (event: unknown) => void) => (handlers[type] = fn),
     location: { origin: 'https://amp.example' },
-    navigator: {},
+    navigator: {
+      setAppBadge: async (n: number) => void (badge = n),
+      clearAppBadge: async () => void (badge = 0),
+    },
     clients: { matchAll: async () => [], openWindow: async () => null },
     registration: {
       // Like the phone: one notification per tag; a new one replaces it.
@@ -44,6 +48,8 @@ function phone(source: string) {
   }
   new Function('self', source)(sw)
   return {
+    badge: () => badge,
+    dismiss: (tag: string) => void (shown = shown.filter((n) => n.tag !== tag)),
     shown: () => shown,
     body: (tag: string) => shown.find((n) => n.tag === tag)?.body,
     push: async (payload: object) => {
@@ -100,5 +106,28 @@ describe.each(versions)('notifications on the phone with %s', (_name, source) =>
     expect(p.body('amp-group')).toBe('3 new messages in your group')
     expect(p.body(request.tag)).toBe('2 people are waiting to join a group')
     expect(p.body('amp-checkin')).not.toMatch(/messages/)
+  })
+})
+
+describe('the number on the app icon', () => {
+  const current = versions[0][1]
+
+  it('counts what is waiting in AMP, not check-in reminders', async () => {
+    const p = phone(current)
+    await p.push(checkinReminderNotification(new Date('2026-11-28T02:00:00Z')))
+    expect(p.badge()).toBe(0)
+    await p.push(groupNotification(message))
+    await p.push(groupNotification(message))
+    expect(p.badge()).toBe(2)
+    await p.push(checkinReminderNotification(new Date('2026-11-29T02:00:00Z')))
+    expect(p.badge()).toBe(2)
+  })
+
+  it('drops back once those notifications are gone', async () => {
+    const p = phone(current)
+    await p.push(groupNotification(message))
+    p.dismiss('amp-group')
+    await p.push(checkinReminderNotification(new Date('2026-11-30T02:00:00Z')))
+    expect(p.badge()).toBe(0)
   })
 })

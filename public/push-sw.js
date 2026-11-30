@@ -39,11 +39,17 @@ self.addEventListener('push', (event) => {
         badge: '/icons/badge-96.png',
         data: { url, count },
       })
-      // The red number on the app icon (installed apps that support it).
+      // The red number on the app icon (installed apps that support it):
+      // notifications for things waiting inside AMP. Check-in reminders don't
+      // count (nothing is waiting in the app for them). The app sets the
+      // exact number whenever it's opened.
       if (self.navigator.setAppBadge) {
         const shown = await self.registration.getNotifications()
-        const total = shown.reduce((n, x) => n + ((x.data && x.data.count) || 1), 0)
-        await self.navigator.setAppBadge(total).catch(() => {})
+        const total = shown
+          .filter((x) => x.tag !== 'amp-checkin' && !(x.data && x.data.badge === false))
+          .reduce((n, x) => n + ((x.data && x.data.count) || 1), 0)
+        if (total > 0) await self.navigator.setAppBadge(total).catch(() => {})
+        else if (self.navigator.clearAppBadge) await self.navigator.clearAppBadge().catch(() => {})
       }
     })(),
   )

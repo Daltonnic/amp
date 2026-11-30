@@ -1015,6 +1015,56 @@ test('notifications: bell on Home, the list, opening, removing and reading', asy
   expect(errors).toEqual([])
 })
 
+test('the number on the app icon matches what is waiting in AMP', async ({ page }) => {
+  // Record what the app sets on the icon.
+  await page.addInitScript(() => {
+    const w = window as Window & { __badge?: number }
+    w.__badge = -1
+    Object.assign(navigator, {
+      setAppBadge: async (n: number) => void (w.__badge = n),
+      clearAppBadge: async () => void (w.__badge = 0),
+    })
+  })
+  const errors = watchErrors(page)
+  await onboard(page, 'men', 'man')
+  const badge = () => page.evaluate(() => (window as Window & { __badge?: number }).__badge)
+  await expect.poll(badge).toBe(0)
+
+  // Two new notifications: the icon says 2, like the bell.
+  await page.evaluate(() => {
+    const at = new Date().toISOString()
+    const base = {
+      user_id: 'me',
+      body: '',
+      url: '/group',
+      message_id: null,
+      event_id: null,
+      occurrence_start: null,
+      subject_user: null,
+      created_at: at,
+      read_at: null,
+    }
+    localStorage.setItem(
+      'amp.device.notifications',
+      JSON.stringify([
+        { ...base, id: 'a', kind: 'reply', title: 'Mark T. replied to you' },
+        { ...base, id: 'b', kind: 'join_approved', title: 'You’re in!' },
+      ]),
+    )
+  })
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'Notifications, 2 new' })).toBeVisible()
+  await expect.poll(badge).toBe(2)
+
+  // Seen in the app: the icon clears too.
+  await page.getByRole('link', { name: 'Notifications, 2 new' }).click()
+  await expect(page.getByText('Mark T. replied to you')).toBeVisible()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click()
+  await expect(page.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible()
+  await expect.poll(badge).toBe(0)
+  expect(errors).toEqual([])
+})
+
 test('daily check-in reminders: chosen at sign-up, sent as push notifications', async ({ page }) => {
   // Stand-in for the browser's push service, kept across page loads.
   await page.addInitScript(() => {

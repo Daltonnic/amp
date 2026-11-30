@@ -135,6 +135,11 @@ account post in the group.
   version's service worker takes over right away, so notifications use it even
   while AMP is closed; the page reloads when nobody is typing, or when AMP
   next leaves the screen (src/components/UpdatePrompt.tsx).
+- **The number on the app icon:** it matches what's waiting inside AMP: new
+  notifications (the bell) plus unread group messages. The app sets it
+  whenever it's on screen; check-in reminders don't count, and today's is
+  cleared from the phone once you've checked in. While AMP is closed, the
+  service worker sets it from the notifications on the phone.
 - **Which notifications stack:** only ones the server sends with `stack`
   wording (group messages, join requests) become "3 new …"; everything else
   replaces the earlier notification with the same tag.

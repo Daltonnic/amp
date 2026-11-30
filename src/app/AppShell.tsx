@@ -6,15 +6,15 @@ import { WifiOff } from 'lucide-react'
 import { NameRequired } from '@/components/NameRequired'
 import { PageBackground } from '@/components/PageBackground'
 import { TabBar } from '@/components/TabBar'
-import { useGroupLive, useGroupStatus, useMyRoom } from '@/data/groupQueries'
-import { useNotificationsLive } from '@/data/notificationQueries'
-import { useProfile, useUpdateProfile } from '@/data/queries'
+import { useGroupBadge, useGroupLive, useGroupStatus, useMyRoom } from '@/data/groupQueries'
+import { useNotificationsLive, useUnreadNotificationCount } from '@/data/notificationQueries'
+import { useProfile, useTodayCheckIn, useUpdateProfile } from '@/data/queries'
 import type { Profile } from '@/data/types'
 import { useAuth } from '@/lib/auth'
 import { currentTimeZone } from '@/lib/dates'
 import { useKeyboardOpen } from '@/lib/keyboard'
 import { isNative, platform } from '@/lib/native'
-import { handleNotificationTaps, syncPush } from '@/lib/push'
+import { closeShownNotifications, handleNotificationTaps, setAppIconBadge, syncPush } from '@/lib/push'
 import { onReminderTapped } from '@/lib/reminders'
 import { paths } from './routes'
 
@@ -105,6 +105,7 @@ export function TabsLayout() {
       {!keyboardOpen && <TabBar />}
       <GroupLive />
       <NotificationsLive />
+      <AppIconBadge />
     </div>
   )
 }
@@ -146,6 +147,32 @@ function useKeepTimeZone(profile: Profile | null) {
 /** Keeps notifications (and the bell's count) current while the app is open. */
 function NotificationsLive() {
   useNotificationsLive()
+  return null
+}
+
+/**
+ * The number on the app icon matches what's waiting inside AMP: new
+ * notifications (the bell) plus unread group messages. Set whenever AMP is on
+ * screen; today's check-in reminder is cleared from the phone once you've
+ * checked in.
+ */
+function AppIconBadge() {
+  const notifications = useUnreadNotificationCount()
+  const group = useGroupBadge()
+  const checkedIn = Boolean(useTodayCheckIn().data)
+  const total = notifications + group
+  useEffect(() => {
+    if (isNative) return
+    const sync = () => {
+      if (document.visibilityState === 'visible') void setAppIconBadge(total)
+    }
+    sync()
+    document.addEventListener('visibilitychange', sync)
+    return () => document.removeEventListener('visibilitychange', sync)
+  }, [total])
+  useEffect(() => {
+    if (checkedIn && !isNative) void closeShownNotifications('amp-checkin')
+  }, [checkedIn])
   return null
 }
 
